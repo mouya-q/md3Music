@@ -119,7 +119,15 @@ class _DownloadQueue {
 
   String _safeName(String value) {
     final cleaned = value.replaceAll(RegExp(r'[\\/:*?"<>|\x00-\x1F]'), '_').trim();
-    return cleaned.isEmpty ? 'audio' : cleaned.substring(0, cleaned.length.clamp(0, 120));
+    if (cleaned.isEmpty) return 'audio';
+    return cleaned.length > 120 ? cleaned.substring(0, 120) : cleaned;
+  }
+
+  _DownloadTask? _findTask(String id) {
+    for (final task in tasks) {
+      if (task.id == id) return task;
+    }
+    return null;
   }
 
   Future<void> enqueue({
@@ -153,7 +161,7 @@ class _DownloadQueue {
   }
 
   Future<void> resume(String id) async {
-    final task = tasks.where((e) => e.id == id).firstOrNull;
+    final task = _findTask(id);
     if (task == null) return;
     if (task.state == _DownloadState.paused || task.state == _DownloadState.failed) {
       task.state = _DownloadState.queued;

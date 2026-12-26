@@ -172,7 +172,7 @@ class _DownloadQueue {
   }
 
   Future<void> remove(String id) async {
-    final task = tasks.where((e) => e.id == id).firstOrNull;
+    final task = _findTask(id);
     if (task == null) return;
     if (task.state == _DownloadState.downloading) _activeToken?.cancel('removed');
     tasks.removeWhere((e) => e.id == id);

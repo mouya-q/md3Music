@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:permission_handler/permission_handler.dart';
 
 /// 通过原生 MediaStore 扫描设备上的所有音频文件。
 ///
@@ -99,5 +100,41 @@ class MediaStoreService {
       debugPrint('[MediaStoreService] resolveLocalPath 失败: $e');
       return null;
     }
+  }
+
+  /// Publish a completed download to the public music library on Android.
+  ///
+  /// Android 10+ writes through MediaStore without broad storage access.
+  /// Older Android versions request legacy storage permission in the caller.
+  static Future<Map<String, dynamic>?> publishDownloadedAudio({
+    required String filePath,
+    required String fileName,
+    required String title,
+    required String artist,
+  }) async {
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return null;
+
+    final sdk = await getSdkVersion();
+    if (sdk != null && sdk < 29) {
+      final permission = await Permission.storage.request();
+      if (!permission.isGranted) {
+        throw PlatformException(
+          code: 'WRITE_PERMISSION_DENIED',
+          message: '需要存储权限才能保存到系统音乐库',
+        );
+      }
+    }
+
+    final result = await _channel.invokeMethod<Map<dynamic, dynamic>>(
+      'saveDownloadedAudio',
+      {
+        'filePath': filePath,
+        'fileName': fileName,
+        'title': title,
+        'artist': artist,
+      },
+    );
+    if (result == null) return null;
+    return result.map((key, value) => MapEntry(key.toString(), value));
   }
 }

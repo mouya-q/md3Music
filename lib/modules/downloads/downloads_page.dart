@@ -9,6 +9,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../data/models/song.dart';
 import '../../services/kugou_api/kugou_api_client.dart';
+import '../../core/services/media_store_service.dart';
 
 enum _DownloadState { queued, downloading, paused, completed, failed }
 
@@ -25,6 +26,7 @@ class _DownloadTask {
     this.received = 0,
     this.total = 0,
     this.error,
+    this.savedLocation,
   });
 
   final String id;
@@ -38,12 +40,13 @@ class _DownloadTask {
   int received;
   int total;
   String? error;
+  String? savedLocation;
 
   Map<String, dynamic> toJson() => {
     'id': id, 'title': title, 'artist': artist, 'url': url,
     'fileName': fileName, 'quality': quality, 'source': source,
     'state': state.name, 'received': received, 'total': total,
-    'error': error,
+    'error': error, 'savedLocation': savedLocation,
   };
 
   factory _DownloadTask.fromJson(Map<String, dynamic> json) => _DownloadTask(
@@ -61,6 +64,7 @@ class _DownloadTask {
     received: json['received'] as int? ?? 0,
     total: json['total'] as int? ?? 0,
     error: json['error'] as String?,
+    savedLocation: json['savedLocation'] as String?,
   );
 }
 
@@ -143,7 +147,7 @@ class _DownloadQueue {
     final id = DateTime.now().microsecondsSinceEpoch.toString();
     tasks.insert(0, _DownloadTask(
       id: id, title: title, artist: artist, url: url,
-      fileName: '$name.$extension', quality: quality, source: source,
+      fileName: '$name-${id.substring(id.length - 6)}.$extension', quality: quality, source: source,
     ));
     await _save();
     unawaited(_pump());
@@ -217,8 +221,11 @@ class _DownloadQueue {
       );
       final status = response.statusCode ?? 0;
       if (offset > 0 && status != 206) {
-        await partial.delete();
+        if (await partial.exists()) await partial.delete();
         offset = 0;
+        task.received = 0;
+      } else {
+        task.received = offset;
       }
       final contentLength = int.tryParse(response.headers.value(Headers.contentLengthHeader) ?? '');
       task.total = contentLength == null ? 0 : contentLength + offset;
@@ -241,6 +248,23 @@ class _DownloadQueue {
         await partial.rename(target.path);
         task.received = await target.length();
         task.total = task.received;
+        try {
+          final published = await MediaStoreService.publishDownloadedAudio(
+            filePath: target.path,
+            fileName: task.fileName,
+            title: task.title,
+            artist: task.artist,
+          );
+          if (published == null) {
+            task.savedLocation = '应用私有目录/Downloads';
+          } else {
+            task.savedLocation = published['relativePath']?.toString() ?? 'Music/md3Music';
+            await target.delete();
+          }
+        } catch (error) {
+          task.savedLocation = '应用私有目录/Downloads';
+          task.error = '系统音乐库保存失败，文件保留在应用目录：$error';
+        }
         task.state = _DownloadState.completed;
       }
     } on DioException catch (e) {
@@ -359,6 +383,37 @@ class _DownloadsPageState extends State<DownloadsPage> {
         value.contains('creativecommons.org/licenses/by-sa/');
   }
 
+
+  String _archiveQualityLabel(Map file) {
+    final values = <String>[];
+    final format = file['format']?.toString().trim();
+    if (format != null && format.isNotEmpty) values.add(format);
+
+    final bitrate = num.tryParse(file['bitrate']?.toString() ?? '');
+    if (bitrate != null && bitrate > 0) {
+      final kbps = bitrate > 1000 ? bitrate / 1000 : bitrate;
+      values.add('${kbps.round()} kbps');
+    }
+    final sampleRate = num.tryParse(
+      (file['sample_rate'] ?? file['samplerate'])?.toString() ?? '',
+    );
+    if (sampleRate != null && sampleRate > 0) {
+      values.add('${(sampleRate / 1000).toStringAsFixed(1)} kHz');
+    }
+    final bitDepth = num.tryParse(
+      (file['bits_per_sample'] ?? file['bitdepth'])?.toString() ?? '',
+    );
+    if (bitDepth != null && bitDepth > 0) values.add('${bitDepth.round()} bit');
+
+    if (values.length == 1) values.add('编码参数未提供');
+    return values.isEmpty ? '音质参数未知' : values.join(' · ');
+  }
+
+  String _archiveFileSize(Map file) {
+    final size = int.tryParse(file['size']?.toString() ?? '');
+    return size == null || size <= 0 ? '大小未知' : _formatBytes(size);
+  }
+
   Future<void> _chooseArchiveFile(Map<String, dynamic> item) async {
     final id = item['identifier']?.toString() ?? '';
     if (id.isEmpty) return;
@@ -387,7 +442,7 @@ class _DownloadsPageState extends State<DownloadsPage> {
                 ListTile(
                   leading: const Icon(Icons.audio_file_outlined),
                   title: Text(file['name']?.toString() ?? 'Audio'),
-                  subtitle: Text('${file['format'] ?? 'Audio'} · ${file['size'] ?? '大小未知'} bytes'),
+                  subtitle: Text('${_archiveQualityLabel(file)} · ${_archiveFileSize(file)}'),
                   onTap: () => Navigator.pop(ctx, file),
                 ),
             ],
@@ -403,7 +458,7 @@ class _DownloadsPageState extends State<DownloadsPage> {
       await _queue.enqueue(
         title: title, artist: creator,
         url: 'https://archive.org/download/$id/$encodedName',
-        quality: selected['format']?.toString() ?? ext.toUpperCase(),
+        quality: _archiveQualityLabel(selected),
         source: 'Internet Archive · $license',
         extension: ext,
       );
@@ -475,7 +530,7 @@ class _DownloadsPageState extends State<DownloadsPage> {
                     const SizedBox(height: 4),
                     Row(children: [
                       Expanded(child: Text(
-                        task.state == _DownloadState.completed ? '已保存 · ${_formatBytes(task.received)}' :
+                        task.state == _DownloadState.completed ? '已保存 · ${_formatBytes(task.received)} · ${task.savedLocation ?? '位置未知'}' :
                         task.state == _DownloadState.downloading ? '${_formatBytes(task.received)} / ${task.total > 0 ? _formatBytes(task.total) : '计算中'}' :
                         task.state == _DownloadState.paused ? '已暂停' :
                         task.state == _DownloadState.failed ? '失败：${task.error ?? '未知错误'}' : '等待中',

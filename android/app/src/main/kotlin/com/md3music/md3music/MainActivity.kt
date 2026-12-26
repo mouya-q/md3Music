@@ -1463,6 +1463,32 @@ class MainActivity : FlutterActivity() {
                         result.error("QUERY_ERROR", e.message, null)
                     }
                 }
+                "saveDownloadedAudio" -> {
+                    val sourcePath = call.argument<String>("filePath")
+                    val fileName = call.argument<String>("fileName")
+                    val title = call.argument<String>("title") ?: ""
+                    val artist = call.argument<String>("artist") ?: ""
+                    if (sourcePath.isNullOrBlank() || fileName.isNullOrBlank()) {
+                        result.error("INVALID_ARGUMENT", "filePath 和 fileName 不能为空", null)
+                        return@setMethodCallHandler
+                    }
+                    Thread {
+                        try {
+                            val saved = DownloadedAudioPublisher.publish(
+                                applicationContext,
+                                sourcePath,
+                                fileName,
+                                title,
+                                artist,
+                            )
+                            runOnUiThread { result.success(saved) }
+                        } catch (error: Exception) {
+                            runOnUiThread {
+                                result.error("PUBLISH_ERROR", error.message, null)
+                            }
+                        }
+                    }.start()
+                }
                 "resolveLocalPath" -> {
                     // 把 content:// URI 解析为真实文件路径（just_audio 可播放）
                     val uriStr = call.argument<String>("uri")

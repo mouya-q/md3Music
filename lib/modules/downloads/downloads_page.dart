@@ -226,7 +226,7 @@ class _DownloadQueue {
       try {
         await for (final chunk in response.data!.stream) {
           if (_activeToken?.isCancelled ?? false) break;
-          sink.writeFrom(chunk);
+          await sink.writeFrom(chunk);
           task.received += chunk.length;
           if (task.received % (256 * 1024) < chunk.length) await _save();
         }
@@ -237,6 +237,7 @@ class _DownloadQueue {
       if (_activeToken?.isCancelled ?? false) {
         task.state = _DownloadState.paused;
       } else {
+        if (await target.exists()) await target.delete();
         await partial.rename(target.path);
         task.received = await target.length();
         task.total = task.received;

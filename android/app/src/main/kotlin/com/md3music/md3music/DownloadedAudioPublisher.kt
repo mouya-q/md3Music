@@ -62,14 +62,14 @@ object DownloadedAudioPublisher {
         mimeType: String,
     ): Map<String, Any?> {
         val values = ContentValues().apply {
-            put(MediaStore.Audio.Media.DISPLAY_NAME, fileName)
+            put(MediaStore.MediaColumns.DISPLAY_NAME, fileName)
             put(MediaStore.Audio.Media.TITLE, title)
             put(MediaStore.Audio.Media.ARTIST, artist)
             put(MediaStore.Audio.Media.ALBUM, "md3Music")
             put(MediaStore.Audio.Media.MIME_TYPE, mimeType)
-            put(MediaStore.Audio.Media.RELATIVE_PATH, Environment.DIRECTORY_MUSIC + "/md3Music")
+            put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_MUSIC + "/md3Music")
             put(MediaStore.Audio.Media.IS_MUSIC, 1)
-            put(MediaStore.Audio.Media.IS_PENDING, 1)
+            put(MediaStore.MediaColumns.IS_PENDING, 1)
         }
 
         val resolver = context.contentResolver
@@ -84,7 +84,7 @@ object DownloadedAudioPublisher {
             } ?: throw IllegalStateException("无法打开系统音乐库文件")
             check(written == source.length()) { "系统音乐库写入长度不完整" }
             val ready = ContentValues().apply {
-                put(MediaStore.Audio.Media.IS_PENDING, 0)
+                put(MediaStore.MediaColumns.IS_PENDING, 0)
             }
             check(resolver.update(uri, ready, null, null) == 1) {
                 "无法发布系统音乐库记录"

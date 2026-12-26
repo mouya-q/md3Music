@@ -381,7 +381,7 @@ class _DownloadsPageState extends State<DownloadsPage> {
           child: ListView(
             shrinkWrap: true,
             children: [
-              Padding(padding: const EdgeInsets.fromLTRB(20, 8, 20, 12), child: Text('选择音频文件', style: Theme.of(ctx).textTheme.titleLarge)),
+              Padding(padding: const EdgeInsets.fromLTRB(20, 8, 20, 12), child: Text('选择音质与格式', style: Theme.of(ctx).textTheme.titleLarge)),
               for (final file in audio)
                 ListTile(
                   leading: const Icon(Icons.audio_file_outlined),
@@ -470,7 +470,7 @@ class _DownloadsPageState extends State<DownloadsPage> {
                     Text('${task.artist} · ${task.quality}', style: theme.textTheme.bodySmall, maxLines: 1, overflow: TextOverflow.ellipsis),
                     const SizedBox(height: 8),
                     if (task.state == _DownloadState.downloading || task.state == _DownloadState.completed)
-                      LinearProgressIndicator(value: task.total > 0 ? (task.received / task.total).clamp(0, 1) : null),
+                      LinearProgressIndicator(value: task.total > 0 ? (task.received / task.total).clamp(0.0, 1.0).toDouble() : null),
                     const SizedBox(height: 4),
                     Row(children: [
                       Expanded(child: Text(

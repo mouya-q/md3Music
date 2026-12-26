@@ -247,6 +247,11 @@ class _DownloadQueue {
       if (_activeToken?.isCancelled ?? false) {
         task.state = _DownloadState.paused;
       } else {
+        if (task.total > 0 && task.received != task.total) {
+          throw HttpException(
+            '下载数据长度不完整，临时文件已保留，请重试',
+          );
+        }
         if (await target.exists()) await target.delete();
         await partial.rename(target.path);
         task.received = await target.length();
@@ -274,8 +279,15 @@ class _DownloadQueue {
       if (CancelToken.isCancel(e)) {
         task.state = _DownloadState.paused;
       } else {
+        if (e.response?.statusCode == 416) {
+          if (await partial.exists()) await partial.delete();
+          task.received = 0;
+          task.total = 0;
+          task.error = '续传位置已失效，临时文件已重置，请重试';
+        } else {
+          task.error = e.message ?? '网络请求失败';
+        }
         task.state = _DownloadState.failed;
-        task.error = e.message ?? '网络请求失败';
       }
     } catch (e) {
       task.state = _DownloadState.failed;

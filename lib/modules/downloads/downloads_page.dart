@@ -142,7 +142,7 @@ class _DownloadQueue {
   }
 
   Future<void> pause(String id) async {
-    final task = tasks.where((e) => e.id == id).firstOrNull;
+    final task = _findTask(id);
     if (task == null) return;
     if (task.state == _DownloadState.downloading) {
       _activeToken?.cancel('paused');
@@ -179,7 +179,7 @@ class _DownloadQueue {
     _running = true;
     try {
       while (true) {
-        final task = tasks.where((e) => e.state == _DownloadState.queued).firstOrNull;
+        final task = tasks.where((e) => e.state == _DownloadState.queued).isEmpty ? null : tasks.firstWhere((e) => e.state == _DownloadState.queued);
         if (task == null) break;
         await _download(task);
       }
@@ -268,15 +268,7 @@ class _DownloadsPageState extends State<DownloadsPage> {
   List<Map<String, dynamic>> _results = [];
   bool _searching = false;
   bool _cloudPrompted = false;
-  String _quality = 'VBR MP3';
   String? _message;
-
-  static const _qualities = <String, String>{
-    'VBR MP3': 'MP3 · 可变码率',
-    'MP3': 'MP3 · 标准',
-    'FLAC': 'FLAC · 无损',
-    'Ogg Vorbis': 'Ogg · 有损',
-  };
 
   @override
   void initState() {

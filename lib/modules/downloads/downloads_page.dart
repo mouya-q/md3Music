@@ -197,6 +197,9 @@ class _DownloadQueue {
       }
     } finally {
       _running = false;
+      if (tasks.any((task) => task.state == _DownloadState.queued)) {
+        unawaited(_pump());
+      }
     }
   }
 
@@ -322,6 +325,7 @@ class _DownloadsPageState extends State<DownloadsPage> {
   @override
   void dispose() {
     _search.dispose();
+    _dio.close(force: true);
     super.dispose();
   }
 
@@ -386,7 +390,7 @@ class _DownloadsPageState extends State<DownloadsPage> {
 
   num? _metadataNumber(dynamic value) {
     if (value == null) return null;
-    final match = RegExp(r'\\d+(?:\\.\\d+)?').firstMatch(value.toString());
+    final match = RegExp(r'\d+(?:\.\d+)?').firstMatch(value.toString());
     return match == null ? null : num.tryParse(match.group(0)!);
   }
 
@@ -558,6 +562,16 @@ class _DownloadsPageState extends State<DownloadsPage> {
                         IconButton(onPressed: () => _queue.resume(task.id), icon: const Icon(Icons.play_circle_outline)),
                       IconButton(onPressed: () => _queue.remove(task.id), icon: const Icon(Icons.delete_outline)),
                     ]),
+                    if (task.error != null)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 4),
+                        child: Text(
+                          task.error!,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: theme.colorScheme.error,
+                          ),
+                        ),
+                      ),
                     Text('${task.source} · ${task.fileName}', style: theme.textTheme.labelSmall, maxLines: 1, overflow: TextOverflow.ellipsis),
                   ]),
                 ),

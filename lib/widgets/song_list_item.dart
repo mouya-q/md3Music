@@ -19,6 +19,7 @@ import '../data/models/song.dart';
 import '../data/repositories/settings_repository.dart';
 import '../data/repositories/song_match_repository.dart';
 import '../modules/album/album_detail_page.dart';
+import '../modules/downloads/downloads_page.dart';
 import '../modules/artist/artist_detail_page.dart';
 import '../modules/library/song_match_sheet.dart';
 import '../modules/player/comments_view.dart';
@@ -360,6 +361,22 @@ class SongListItem extends StatelessWidget {
                   );
                 },
               ),
+            MenuActionCell(
+              icon: Icons.download_outlined,
+              label: '下载管理',
+              active: false,
+              onTap: () {
+                Navigator.pop(ctx);
+                Navigator.of(context, rootNavigator: true).push(
+                  MaterialPageRoute(
+                    builder: (_) => DownloadsPage(
+                      initialCloudSong: song.isCloud ? song : null,
+                      initialQuery: song.isCloud ? null : song.displayName,
+                    ),
+                  ),
+                );
+              },
+            ),
             MenuActionCell(
               icon: Icons.playlist_add,
               label: '下一首播放',

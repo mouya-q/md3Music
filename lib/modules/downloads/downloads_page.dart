@@ -384,24 +384,40 @@ class _DownloadsPageState extends State<DownloadsPage> {
   }
 
 
+  num? _metadataNumber(dynamic value) {
+    if (value == null) return null;
+    final match = RegExp(r'\\d+(?:\\.\\d+)?').firstMatch(value.toString());
+    return match == null ? null : num.tryParse(match.group(0)!);
+  }
+
   String _archiveQualityLabel(Map file) {
     final values = <String>[];
     final format = file['format']?.toString().trim();
     if (format != null && format.isNotEmpty) values.add(format);
 
-    final bitrate = num.tryParse(file['bitrate']?.toString() ?? '');
-    if (bitrate != null && bitrate > 0) {
-      final kbps = bitrate > 1000 ? bitrate / 1000 : bitrate;
+    final rawBitrate = _metadataNumber(file['bitrate']);
+    if (rawBitrate != null && rawBitrate > 0) {
+      final unit = file['bitrate']?.toString().toLowerCase() ?? '';
+      final kbps = unit.contains('mbps')
+          ? rawBitrate * 1000
+          : rawBitrate > 1000 ? rawBitrate / 1000 : rawBitrate;
       values.add('${kbps.round()} kbps');
     }
-    final sampleRate = num.tryParse(
-      (file['sample_rate'] ?? file['samplerate'])?.toString() ?? '',
+
+    final rawSampleRate = _metadataNumber(
+      file['sample_rate'] ?? file['samplerate'],
     );
-    if (sampleRate != null && sampleRate > 0) {
-      values.add('${(sampleRate / 1000).toStringAsFixed(1)} kHz');
+    if (rawSampleRate != null && rawSampleRate > 0) {
+      final unit = (file['sample_rate'] ?? file['samplerate'])
+              ?.toString()
+              .toLowerCase() ??
+          '';
+      final khz = unit.contains('khz') ? rawSampleRate : rawSampleRate / 1000;
+      values.add('${khz.toStringAsFixed(1)} kHz');
     }
-    final bitDepth = num.tryParse(
-      (file['bits_per_sample'] ?? file['bitdepth'])?.toString() ?? '',
+
+    final bitDepth = _metadataNumber(
+      file['bits_per_sample'] ?? file['bitdepth'],
     );
     if (bitDepth != null && bitDepth > 0) values.add('${bitDepth.round()} bit');
 
@@ -547,6 +563,8 @@ class _DownloadsPageState extends State<DownloadsPage> {
                 ),
               ),
             const SizedBox(height: 8),
+            Text('下载在应用进程运行期间执行；进程被系统回收后，重新打开应用会从临时文件续传。当前版本尚未接入系统级后台下载服务。', style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
+            const SizedBox(height: 6),
             Text('酷狗云盘歌曲：从歌曲列表的「更多 → 下载管理」进入后，会下载你自己云盘中的原始文件。商业曲库播放地址不会作为下载源。', style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
           ],
         ),

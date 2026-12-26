@@ -73,12 +73,16 @@ object DownloadedAudioPublisher {
         }
 
         val resolver = context.contentResolver
-        val uri = resolver.insert(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, values)
+        val uri = resolver.insert(
+            MediaStore.Audio.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY),
+            values,
+        )
             ?: throw IllegalStateException("无法创建系统音乐库记录")
         try {
-            resolver.openOutputStream(uri, "w")?.use { output ->
+            val written = resolver.openOutputStream(uri, "w")?.use { output ->
                 FileInputStream(source).use { input -> input.copyTo(output) }
             } ?: throw IllegalStateException("无法打开系统音乐库文件")
+            check(written == source.length()) { "系统音乐库写入长度不完整" }
             val ready = ContentValues().apply {
                 put(MediaStore.Audio.Media.IS_PENDING, 0)
             }

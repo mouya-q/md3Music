@@ -105,7 +105,7 @@ class MediaStoreService {
   /// Publish a completed download to the public music library on Android.
   ///
   /// Android 10+ writes through MediaStore without broad storage access.
-  /// Older Android versions request legacy storage permission in the caller.
+  /// Android 9 and older request legacy storage permission before writing.
   static Future<Map<String, dynamic>?> publishDownloadedAudio({
     required String filePath,
     required String fileName,
